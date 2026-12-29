@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from raahat.config import get_settings
 from raahat.infrastructure.providers.base import ProviderError
-from raahat.infrastructure.providers.gnani_prisma import Transcription
+from raahat.infrastructure.providers.sarvam_speech import Transcription
 
 KERALA, ERNAKULAM = "32", "555"
 
@@ -36,7 +36,7 @@ class FakeSpeech:
     def transcribe(self, audio: bytes, *, language_hint: str | None = None, sample_rate: int = 16000) -> Transcription:
         self.hints.append(language_hint)
         if self.fail:
-            raise ProviderError("gnani_prisma", "unavailable")
+            raise ProviderError("sarvam_saaras", "unavailable")
         said, language = self.replies.pop(0)
         return Transcription(text=said, language=language, confidence=None, provider="fake",
                              model="fake", duration_ms=1.0)

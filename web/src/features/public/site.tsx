@@ -57,6 +57,7 @@ export function SiteFooter() {
             Disaster reporting and coordination for state and district control rooms. RAAHAT supports the
             people who decide; it does not replace emergency services. If a life is in danger, call 112.
           </p>
+          <p className="xs">Speech, voice and translation by Sarvam AI.</p>
           {directory.data && (
             <p className="xs">States and districts: {directory.data.source}, {directory.data.licence}.</p>
           )}

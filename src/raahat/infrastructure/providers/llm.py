@@ -1,9 +1,6 @@
-"""Chat-completion clients that return a parsed JSON object.
+"""Sarvam 105B chat-completion client that returns a parsed JSON object.
 
-Two wire formats are supported: OpenAI-compatible chat completions (used for
-Gnani Evon behind vLLM, TGI or a hosted gateway) and the Google Gemini
-``generateContent`` API. Both expose the same ``complete_json`` method so the
-application layer does not depend on either.
+The application layer depends only on ``complete_json``.
 """
 from __future__ import annotations
 
@@ -52,78 +49,26 @@ def _parse_json_object(provider: str, text: str) -> dict[str, Any]:
     return parsed
 
 
-class OpenAICompatibleClient:
-    """Gnani Evon (or any model) served through an OpenAI-compatible endpoint."""
+class SarvamChatClient:
+    """Sarvam 105B through POST /v2/chat/completions, in JSON mode.
 
-    name = "evon"
+    Reasoning is switched off: extraction is a short, constrained task, and
+    reasoning tokens would count against ``max_tokens``.
+    """
 
-    def __init__(
-        self,
-        *,
-        api_base: Optional[str],
-        api_key: Optional[str],
-        model: str,
-        timeout_seconds: float = 30.0,
-        transport: Optional[httpx.BaseTransport] = None,
-    ) -> None:
-        self._api_base = api_base.rstrip("/") if api_base else None
-        self._api_key = api_key
-        self.model = model
-        self._timeout = timeout_seconds
-        self._transport = transport
-
-    @property
-    def configured(self) -> bool:
-        return bool(self._api_base)
-
-    def complete_json(self, *, system: str, user: str, max_tokens: int = 1024) -> JsonCompletion:
-        if not self._api_base:
-            raise ProviderNotConfigured(self.name, "EVON_API_BASE")
-        headers = {"Content-Type": "application/json"}
-        if self._api_key:
-            headers["Authorization"] = f"Bearer {self._api_key}"
-        watch = Stopwatch()
-        with translate_http_errors(self.name):
-            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                response = client.post(
-                    f"{self._api_base}/chat/completions",
-                    headers=headers,
-                    json={
-                        "model": self.model,
-                        "messages": [
-                            {"role": "system", "content": system},
-                            {"role": "user", "content": user},
-                        ],
-                        "temperature": 0,
-                        "max_tokens": max_tokens,
-                    },
-                )
-                response.raise_for_status()
-        try:
-            content = response.json()["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise ProviderError(self.name, "unexpected response shape") from exc
-        return JsonCompletion(
-            data=_parse_json_object(self.name, str(content)),
-            provider=self.name,
-            model=self.model,
-            duration_ms=watch.elapsed_ms,
-        )
-
-
-class GeminiClient:
-    name = "gemini"
-    _BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+    name = "sarvam"
 
     def __init__(
         self,
         *,
         api_key: Optional[str],
-        model: str,
+        base_url: str,
+        model: str = "sarvam-105b",
         timeout_seconds: float = 30.0,
         transport: Optional[httpx.BaseTransport] = None,
     ) -> None:
         self._api_key = api_key
+        self._endpoint = f"{base_url.rstrip('/')}/v2/chat/completions"
         self.model = model
         self._timeout = timeout_seconds
         self._transport = transport
@@ -134,33 +79,32 @@ class GeminiClient:
 
     def complete_json(self, *, system: str, user: str, max_tokens: int = 1024) -> JsonCompletion:
         if not self._api_key:
-            raise ProviderNotConfigured(self.name, "GEMINI_API_KEY")
+            raise ProviderNotConfigured(self.name, "SARVAM_API_KEY")
         watch = Stopwatch()
         with translate_http_errors(self.name):
             with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
                 response = client.post(
-                    f"{self._BASE}/{self.model}:generateContent",
-                    # The key travels in a header so it never appears in URLs or logs.
-                    headers={"x-goog-api-key": self._api_key, "Content-Type": "application/json"},
+                    self._endpoint,
+                    headers={"api-subscription-key": self._api_key},
                     json={
-                        "systemInstruction": {"parts": [{"text": system}]},
-                        "contents": [{"role": "user", "parts": [{"text": user}]}],
-                        "generationConfig": {
-                            "temperature": 0,
-                            "maxOutputTokens": max_tokens,
-                            "responseMimeType": "application/json",
-                        },
+                        "model": self.model,
+                        "messages": [
+                            {"role": "system", "content": system},
+                            {"role": "user", "content": user},
+                        ],
+                        "temperature": 0,
+                        "max_tokens": max_tokens,
+                        "reasoning_effort": "none",
+                        "response_format": {"type": "json_object"},
                     },
                 )
                 response.raise_for_status()
         try:
-            body = response.json()
-            parts = body["candidates"][0]["content"]["parts"]
-            content = "".join(str(p.get("text", "")) for p in parts)
+            content = response.json()["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ProviderError(self.name, "unexpected response shape") from exc
         return JsonCompletion(
-            data=_parse_json_object(self.name, content),
+            data=_parse_json_object(self.name, str(content or "")),
             provider=self.name,
             model=self.model,
             duration_ms=watch.elapsed_ms,

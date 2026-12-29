@@ -3,52 +3,39 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional
+from typing import Any, Optional
 
 from raahat.config import Settings, get_settings
 from raahat.infrastructure.providers.cap import CapFeedClient
 from raahat.infrastructure.providers.geo import NominatimClient, OsrmClient
-from raahat.infrastructure.providers.gnani_prisma import GnaniPrismaClient
-from raahat.infrastructure.providers.gnani_timbre import GnaniTimbreClient
-from raahat.infrastructure.providers.llm import (
-    GeminiClient,
-    JsonModelClient,
-    OpenAICompatibleClient,
-)
+from raahat.infrastructure.providers.llm import JsonModelClient, SarvamChatClient
+from raahat.infrastructure.providers.sarvam_speech import SaarasClient
+from raahat.infrastructure.providers.sarvam_translate import SarvamTranslateClient
+from raahat.infrastructure.providers.sarvam_voice import BulbulClient
 
 
 @dataclass(frozen=True)
 class Providers:
-    speech: GnaniPrismaClient
+    speech: SaarasClient
     text_model: Optional[JsonModelClient]
     geocoder: NominatimClient
     routing: OsrmClient
     alerts: CapFeedClient
-    voice: Optional[GnaniTimbreClient] = None
+    voice: Optional[BulbulClient] = None
+    translator: Optional[SarvamTranslateClient] = None
 
 
 def build_providers(settings: Settings) -> Providers:
-    text_model: Optional[JsonModelClient] = None
-    if settings.llm_provider == "evon":
-        text_model = OpenAICompatibleClient(
-            api_base=settings.evon_api_base,
-            api_key=settings.evon_api_key,
-            model=settings.evon_model,
-            timeout_seconds=settings.provider_timeout_seconds,
-        )
-    elif settings.llm_provider == "gemini":
-        text_model = GeminiClient(
-            api_key=settings.gemini_api_key,
-            model=settings.gemini_model,
-            timeout_seconds=settings.provider_timeout_seconds,
-        )
+    sarvam: dict[str, Any] = {
+        "api_key": settings.sarvam_api_key,
+        "base_url": settings.sarvam_base_url,
+        "timeout_seconds": settings.provider_timeout_seconds,
+    }
+    enrich = settings.llm_provider == "sarvam"
     return Providers(
-        speech=GnaniPrismaClient(
-            api_key=settings.gnani_api_key,
-            endpoint=settings.prisma_endpoint,
-            timeout_seconds=settings.provider_timeout_seconds,
-        ),
-        text_model=text_model,
+        speech=SaarasClient(**sarvam, model=settings.saaras_model),
+        text_model=SarvamChatClient(**sarvam, model=settings.sarvam_chat_model) if enrich else None,
+        translator=SarvamTranslateClient(**sarvam) if enrich else None,
         geocoder=NominatimClient(
             enabled=settings.geocoder_provider == "nominatim",
             base_url=settings.nominatim_base_url,
@@ -57,13 +44,11 @@ def build_providers(settings: Settings) -> Providers:
         ),
         routing=OsrmClient(base_url=settings.osrm_base_url if settings.routing_provider == "osrm" else None),
         alerts=CapFeedClient(feed_url=settings.cap_alert_feed_url, user_agent=settings.http_user_agent),
-        voice=GnaniTimbreClient(
-            api_key=settings.gnani_api_key,
-            endpoint=settings.timbre_endpoint,
-            model=settings.timbre_model,
-            voice=settings.timbre_voice,
+        voice=BulbulClient(
+            **sarvam,
+            model=settings.bulbul_model,
+            speaker=settings.bulbul_speaker,
             cache_dir=settings.audio_storage_dir / "prompts",
-            timeout_seconds=settings.provider_timeout_seconds,
         ),
     )
 

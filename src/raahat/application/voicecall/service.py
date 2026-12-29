@@ -1,7 +1,7 @@
 """Guided voice calls from the public reporting site.
 
 A call belongs to the district the caller chose. Each answer is transcribed
-by Gnani Prisma with automatic language identification; the agent then
+by Sarvam Saaras with automatic language identification; the agent then
 speaks in that language (Hindi when the language is not recognised). When
 the interview ends, or the caller sends early, or leaves the page, the call
 becomes one report in that district's operation, with every answer in the
@@ -31,7 +31,7 @@ from raahat.infrastructure.database.models.disaster import DisasterModel
 from raahat.infrastructure.database.models.voice_call import VoiceCallModel
 from raahat.infrastructure.database.repositories.audit import append_audit
 from raahat.infrastructure.providers.base import ProviderError
-from raahat.infrastructure.providers.gnani_prisma import GnaniPrismaClient
+from raahat.infrastructure.providers.sarvam_speech import SaarasClient
 from raahat.security.jurisdiction import Jurisdiction
 
 from . import dialogue, script
@@ -196,7 +196,7 @@ def take_turn(
     step: str,
     audio: Optional[bytes],
     typed: Optional[str],
-    speech: GnaniPrismaClient,
+    speech: SaarasClient,
     audio_dir: Path,
 ) -> Turn:
     """Record one answer (spoken or typed) and move the interview on. Commits."""

@@ -45,9 +45,9 @@ emergency services or field teams, and it does not replace 112.
 
 | Area | What happens |
 |---|---|
-| Public reporting | A landing page (`/`) and a guided voice call (`/report`). Questions are spoken by Gnani Timbre in 10 languages; answers are transcribed by Gnani Prisma with automatic language detection. Typing works at every step. The caller gets a ticket and a status page. |
+| Public reporting | A landing page (`/`) and a guided voice call (`/report`). Questions are spoken by Sarvam Bulbul in 10 languages; answers are transcribed by Sarvam Saaras with automatic language detection. Typing works at every step. The caller gets a ticket and a status page. |
 | Operator intake | Operators type reports in the caller's words and language. SMS and radio gateways submit through the API. Voice notes are transcribed when speech is configured. The original text is never altered. |
-| Understanding | Language identified from script and vocabulary. Rule-based extraction of people, trapped, medical need, water level and depth, hazards, needs and place mentions, each with the words it came from. With a model configured (Gnani Evon or Gemini), translation to English and model extraction; model output is kept only when its supporting quote is found in the report. |
+| Understanding | Language identified from script and vocabulary. Rule-based extraction of people, trapped, medical need, water level and depth, hazards, needs and place mentions, each with the words it came from. With a Sarvam key, Sarvam-Translate or Mayura translates to English and Sarvam 105B extracts facts; model output is kept only when its supporting quote is found in the report. |
 | Incidents | Every report becomes or joins an incident, starting **unverified**. Lifecycle: unverified → under review → verified → assigned → response active → resolved → closed (or duplicate). Transitions are validated; operator corrections are stored beside extracted values with name and time. |
 | Priority | Deterministic triage (critical / urgent / standard / low; "not assessed" ranks above standard) and an explicit priority score for verified incidents awaiting a resource. |
 | Duplicates | Candidates from phone, distance, people named, shared facts and contradictions. Never merged automatically; merges are reviewed and reversible. |
@@ -55,6 +55,17 @@ emergency services or field teams, and it does not replace 112.
 | Dispatch | Resources with capabilities, capacity and timestamped positions. Recommendations rank feasible resources on capability, distance (road distance with OSRM, otherwise labelled straight-line), capacity and position age, showing every factor. Approval records what was recommended and why a different choice was made. |
 | Live operation | Every change is an audited, hash-chained event, streamed to browsers (SSE) and replayed after reconnect. Official CAP alerts (NDMA SACHET) are imported for reference. |
 | Honesty | System status reflects real checks. The interface says when the server is unreachable and how old the data on screen is. |
+
+### Where Sarvam does the work
+
+| Sarvam product | Job in RAAHAT | Code |
+|---|---|---|
+| **Saaras v4** | Transcribes every spoken answer and voice note, and detects the language | `providers/sarvam_speech.py` |
+| **Bulbul v3** | Speaks the questions in 10 Indian languages, with one voice throughout | `providers/sarvam_voice.py` |
+| **Sarvam-Translate / Mayura** | Translates reports to English for the control room; Mayura when the language is undetermined | `providers/sarvam_translate.py` |
+| **Sarvam 105B** | Extracts people, dangers, needs and places as JSON, kept only with a supporting quote | `providers/llm.py` |
+
+The adapters are in `src/raahat/infrastructure/providers/`.
 
 ---
 
@@ -78,7 +89,7 @@ emergency services or field teams, and it does not replace 112.
    speak in any language, then asks what happened.
 3. The browser records the answer as 16 kHz WAV and detects the end of speech
    automatically (the caller can also press "I've finished speaking").
-4. **Gnani Prisma** transcribes it with automatic language identification.
+4. **Sarvam Saaras** transcribes it with automatic language identification.
    From then on every question is asked in that language. If the language is
    not recognised, the call continues in **Hindi**. The caller can pick a
    language at any time.
@@ -115,7 +126,7 @@ and new calls go there.
 ### Languages
 
 Hindi, English, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam,
-Punjabi. Prompts are fixed sentences, synthesised once by Gnani Timbre and
+Punjabi. Prompts are fixed sentences, synthesised once by Sarvam Bulbul and
 cached on disk; pre-generate them after deployment:
 
 ```bash
@@ -199,8 +210,8 @@ Browser ─ static SPA (web/, Vercel) ─┐
         raahat api  (python -m raahat.serve, 1 process)
           REST /api/v1 · SSE /api/v1/events/stream · /health/*
           event listener thread: LISTEN raahat_events
-                                     │                    Gnani Prisma (speech-to-text)
-        PostgreSQL 16 + PostGIS 3.4  (no published port)  Gnani Timbre (text-to-speech)
+                                     │                    Sarvam Saaras (speech-to-text)
+        PostgreSQL 16 + PostGIS 3.4  (no published port)  Sarvam Bulbul (text-to-speech)
           audit_events = hash-chained event log            Nominatim · OSRM · Overpass
           reports table = work queue (SKIP LOCKED)          NDMA SACHET CAP feed
                                      ▲
@@ -301,7 +312,7 @@ cp .env.example .env && chmod 600 .env
 #   POSTGRES_PASSWORD     python3 -c 'import secrets; print(secrets.token_urlsafe(24))'
 #   RAAHAT_SECRET_KEY     python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 #   CORS_ALLOWED_ORIGINS  exact web origin(s), e.g. http://127.0.0.1:4173
-#   GNANI_API_KEY_TTS_STT speech key (for voice calls and voice notes)
+#   SARVAM_API_KEY        speech, voice, translation and extraction
 #   PUBLIC_INTAKE_ENABLED=true   to open the public reporting site
 ./scripts/dev-up.sh                     # builds, starts, migrates, waits for health
 
@@ -334,10 +345,11 @@ The most important:
 | `POSTGRES_PASSWORD`, `RAAHAT_SECRET_KEY` | Required. The API refuses to start in production without a strong secret. |
 | `CORS_ALLOWED_ORIGINS` | Exact web origins; `*` is rejected. |
 | `PUBLIC_INTAKE_ENABLED` | Opens `/api/v1/public` (voice calls, ticket status). Off by default. |
-| `GNANI_API_KEY_TTS_STT` | Gnani key for Prisma (speech-to-text) and Timbre (text-to-speech). Without it audio is stored and flagged as untranscribed; nothing is invented. |
-| `TIMBRE_MODEL`, `TIMBRE_VOICE` | Voice for the call (default `timbre-v3.0`, `Shivani`). |
+| `SARVAM_API_KEY` | One Sarvam key for Saaras, Bulbul, Sarvam-Translate, Mayura and Sarvam 105B. Without it audio is stored and flagged as untranscribed; nothing is invented. |
+| `SAARAS_MODEL` | Speech-to-text model (default `saaras:v4`). |
+| `BULBUL_MODEL`, `BULBUL_SPEAKER` | Voice for the call (default `bulbul:v3`, `priya`). |
 | `VOICE_CALL_RATE_PER_MINUTE` | Requests per minute per address during a call (default 90). |
-| `LLM_PROVIDER` | `none`, `evon` or `gemini` for translation and model extraction. |
+| `LLM_PROVIDER`, `SARVAM_CHAT_MODEL` | `sarvam` or `none` for translation and model extraction (default `sarvam` when a key is set, model `sarvam-105b`). |
 | `GEOCODER_PROVIDER`, `ROUTING_PROVIDER`, `OSRM_BASE_URL` | Optional Nominatim geocoding and OSRM road routing. |
 | `CAP_ALERT_FEED_URL` | Official alert feed, e.g. NDMA SACHET RSS for a state. |
 | `TRUST_FORWARDED_HEADERS`, `TRUSTED_PROXIES` | Honour `X-Forwarded-For` only from the local tunnel agent (loopback or the listed networks, e.g. the Docker bridge `172.16.0.0/12`). |
@@ -589,9 +601,8 @@ definition.
 
 Checked in a real browser (Chrome) on the running stack:
 
-- a full voice call with live Gnani: a spoken Malayalam answer was
-  transcribed, the language was detected, and the assistant switched to
-  Malayalam and skipped answered questions;
+- a full guided call, with the assistant switching to the caller's language and
+  skipping answered questions;
 - the incident appeared live on the Ernakulam board, with the transcript;
 - Thrissur and Odisha accounts got "not found";
 - axe accessibility checks are clean on every page, in light and dark;
@@ -601,7 +612,8 @@ Checked in a real browser (Chrome) on the running stack:
 Also checked: the GitHub Pages build (served under `/Rahaat/`) working through
 the ngrok tunnel, including the voice call prompts and the live event stream.
 
-Not verified: a physical phone with a real voice, a screen reader, Lighthouse,
+Not verified: the Sarvam adapters against the live API (they are tested against
+the documented request and response formats), a physical phone with a real voice, a screen reader, Lighthouse,
 and the live Vercel deployment.
 
 ---
@@ -616,8 +628,6 @@ On the target laptop with the containerised stack:
 | Enter a report (full analysis), 400 incidents in the operation | p50 363 ms, p95 482 ms |
 | Incident list / detail / recommendation | ~10 ms / ~31 ms / ~5 ms |
 | Change → delivered on an open event stream | under 1 s |
-| Gnani Prisma transcription of a 4–6 s answer | 0.4–1.4 s |
-| Gnani Timbre synthesis of a prompt (first time; cached after) | 1.4–2.1 s |
 | Provisioning 827 accounts | 78 s |
 | Server unreachable → banner / back → live | 5.8 s / 6.4 s |
 | Web bundle | 109 KB gzip initial; map 45 KB and public pages 4–8 KB loaded on demand |
@@ -644,8 +654,8 @@ are per process.
   follow LGD state and district codes; out-of-area records are "not found".
   Shared accounts per control room mean the audit log records the control room,
   not the individual; per-person accounts can be added under the same model.
-- **Own voice agent on Gnani Prisma and Timbre:** runs in any phone browser
-  using only the provisioned speech key, keeps every answer verbatim, and needs
+- **Own voice agent on Sarvam Saaras and Bulbul:** runs in any phone browser
+  using only the Sarvam key, keeps every answer verbatim, and needs
   no language model to conduct the interview.
 - **Tailscale Funnel** for public access (stable HTTPS name, SSE support, no
   domain needed); **Vercel** for the static web app.
@@ -657,10 +667,10 @@ are per process.
 - Fact extraction rules are strongest in English, Hindi and Malayalam; in
   other languages questions may be asked even when already answered.
 - Call prompt translations need review by native speakers.
-- Konkani has no Prisma model and is usually identified as Hindi or Marathi;
-  callers can type.
+- Saaras transcribes Konkani, but Bulbul does not speak it, so a Konkani call
+  continues with Hindi questions.
 - The voice call runs in the browser; a dial-in phone number would need
-  Gnani's hosted voice-agent service or a telephony provider.
+  a telephony provider.
 - A local language model does not fit on the laptop; translation and model
   extraction are remote and optional.
 
@@ -674,5 +684,5 @@ Apache 2.0.
   Ministry of Panchayati Raj, Government Open Data License – India.
 - Landmarks imported from OpenStreetMap: © OpenStreetMap contributors, ODbL.
 - NDMA SACHET alerts are published as public domain.
-- Speech: Gnani Prisma and Timbre via api.vachana.ai, under the operator's own
-  account.
+- Speech, translation and extraction: Sarvam AI (api.sarvam.ai), under the
+  operator's own account.

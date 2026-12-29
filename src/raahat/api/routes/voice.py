@@ -3,7 +3,7 @@
 A caller opens a call for their district and receives a secret token. Each
 answer (a WAV recording or typed text) is sent with that token; the response
 carries what was understood and the next question. Prompts are spoken by
-Gnani Timbre and fetched separately so they can be cached.
+Sarvam Bulbul and fetched separately so they can be cached.
 """
 from __future__ import annotations
 

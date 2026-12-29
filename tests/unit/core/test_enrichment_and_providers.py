@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import base64
+import io
 import json
+import wave
 
 import httpx
 import pytest
@@ -8,8 +11,12 @@ import pytest
 from raahat.application.ai import enrichment
 from raahat.infrastructure.providers.base import ProviderError, ProviderNotConfigured
 from raahat.infrastructure.providers.geo import NominatimClient, OsrmClient
-from raahat.infrastructure.providers.gnani_prisma import GnaniPrismaClient
-from raahat.infrastructure.providers.llm import GeminiClient, JsonCompletion, OpenAICompatibleClient
+from raahat.infrastructure.providers.llm import JsonCompletion, SarvamChatClient
+from raahat.infrastructure.providers.sarvam_speech import SaarasClient
+from raahat.infrastructure.providers.sarvam_translate import SarvamTranslateClient, split_text
+from raahat.infrastructure.providers.sarvam_voice import BulbulClient
+
+SARVAM = "https://sarvam.test"
 
 
 class FakeModel:
@@ -61,51 +68,116 @@ def _transport(handler):
 
 def test_unconfigured_providers_raise_instead_of_returning_data():
     with pytest.raises(ProviderNotConfigured):
-        GnaniPrismaClient(api_key=None, endpoint="https://example.test").transcribe(b"x")
+        SaarasClient(api_key=None, base_url=SARVAM).transcribe(b"x")
     with pytest.raises(ProviderNotConfigured):
-        OpenAICompatibleClient(api_base=None, api_key=None, model="m").complete_json(system="", user="")
+        SarvamChatClient(api_key=None, base_url=SARVAM).complete_json(system="", user="")
     with pytest.raises(ProviderNotConfigured):
-        GeminiClient(api_key=None, model="m").complete_json(system="", user="")
+        SarvamTranslateClient(api_key=None, base_url=SARVAM).to_english("x", source_language="ml")
     with pytest.raises(ProviderNotConfigured):
         NominatimClient(enabled=False, base_url="https://x", user_agent="t").search("Kochi")
     with pytest.raises(ProviderNotConfigured):
         OsrmClient(base_url=None).route(origin=(10, 76), destination=(10.1, 76.1))
 
 
-def test_prisma_parses_response_without_inventing_confidence():
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["X-API-Key-ID"] == "key"
-        return httpx.Response(200, json={"transcript": " വെള്ളം കയറി ", "detected_language_code": "ml-IN"})
+def _wav(seconds: float) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(16000)
+        out.writeframes(b"\x01\x00" * int(16000 * seconds))
+    return buffer.getvalue()
 
-    client = GnaniPrismaClient(api_key="key", endpoint="https://stt.test", transport=_transport(handler))
-    result = client.transcribe(b"\x00\x01" * 100, language_hint="ml")
+
+def test_saaras_request_and_response():
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.read()
+        assert request.url.path == "/speech-to-text"
+        assert request.headers["api-subscription-key"] == "key"
+        assert b"saaras:v4" in body and b"ml-IN" in body and b'name="file"' in body
+        return httpx.Response(200, json={"transcript": " വെള്ളം കയറി ", "language_code": "ml-IN",
+                                         "language_probability": 0.97})
+
+    client = SaarasClient(api_key="key", base_url=SARVAM, transport=_transport(handler))
+    result = client.transcribe(_wav(1), language_hint="ml")
     assert result.text == "വെള്ളം കയറി"
     assert result.language == "ml-IN"
-    assert result.confidence is None
+    # Language probability is not confidence in the words.
+    assert result.confidence is None and result.language_probability == 0.97
+
+
+def test_saaras_splits_recordings_longer_than_the_endpoint_accepts():
+    lengths: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.read()
+        assert b"unknown" in body  # no hint: automatic language detection
+        lengths.append(len(body))
+        return httpx.Response(200, json={"transcript": f"part{len(lengths)}", "language_code": "hi-IN"})
+
+    client = SaarasClient(api_key="key", base_url=SARVAM, transport=_transport(handler))
+    assert client.transcribe(_wav(60)).text == "part1 part2 part3"
+    assert max(lengths) < 16000 * 2 * 30
 
 
 def test_provider_http_errors_become_provider_errors():
-    client = GnaniPrismaClient(
-        api_key="key", endpoint="https://stt.test",
-        transport=_transport(lambda r: httpx.Response(503, text="overloaded")),
+    client = SaarasClient(
+        api_key="key", base_url=SARVAM, transport=_transport(lambda r: httpx.Response(503, text="overloaded")),
     )
     with pytest.raises(ProviderError) as info:
         client.transcribe(b"\x00" * 10)
     assert info.value.retryable
 
 
-def test_gemini_key_is_sent_in_header_not_url():
-    seen = {}
+def test_bulbul_decodes_audio_and_caches_it(tmp_path):
+    calls = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        seen["url"] = str(request.url)
-        seen["key"] = request.headers.get("x-goog-api-key")
-        body = {"candidates": [{"content": {"parts": [{"text": json.dumps({"ok": True})}]}}]}
-        return httpx.Response(200, json=body)
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, json={"audios": [base64.b64encode(_wav(0.1)).decode()]})
 
-    client = GeminiClient(api_key="secret-key", model="gemini-test", transport=_transport(handler))
+    client = BulbulClient(api_key="key", base_url=SARVAM, model="bulbul:v3", speaker="priya",
+                          cache_dir=tmp_path, transport=_transport(handler))
+    assert client.synthesize("नमस्ते", language="hi") == client.synthesize("नमस्ते", language="hi")
+    assert len(calls) == 1
+    assert calls[0]["language_code"] == "hi-IN" and calls[0]["speaker"] == "priya"
+    with pytest.raises(ProviderError):
+        client.synthesize("x", language="fr")
+
+
+def test_sarvam_chat_asks_for_json_without_reasoning():
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent = json.loads(request.content)
+        assert request.url.path == "/v2/chat/completions"
+        assert request.headers["api-subscription-key"] == "secret-key"
+        assert sent["model"] == "sarvam-105b" and sent["reasoning_effort"] == "none"
+        assert sent["response_format"] == {"type": "json_object"}
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"ok": True})}}]})
+
+    client = SarvamChatClient(api_key="secret-key", base_url=SARVAM, transport=_transport(handler))
     assert client.complete_json(system="s", user="u").data == {"ok": True}
-    assert "secret-key" not in seen["url"] and seen["key"] == "secret-key"
+
+
+def test_translation_model_depends_on_whether_the_language_is_known():
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"translated_text": "Water is rising.", "source_language_code": "kok-IN"})
+
+    client = SarvamTranslateClient(api_key="key", base_url=SARVAM, transport=_transport(handler))
+    known = client.to_english("उदक वाडटा", source_language="kok")
+    assert known.text == "Water is rising." and known.model == "sarvam-translate:v1"
+    client.to_english("pani badh raha hai", source_language="und")
+    assert [(s["model"], s["source_language_code"]) for s in sent] == [
+        ("sarvam-translate:v1", "kok-IN"), ("mayura:v1", "auto")]
+
+
+def test_long_text_is_split_within_the_limit_without_losing_words():
+    text = "One two three. " * 30 + "word " * 100
+    pieces = split_text(text, 100)
+    assert all(0 < len(p) <= 100 for p in pieces)
+    assert " ".join(pieces).split() == text.split()
 
 
 def test_nominatim_candidates_and_osrm_route():

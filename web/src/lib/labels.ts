@@ -100,7 +100,7 @@ export const RECEIVED_VIA: Record<string, string> = {
 };
 
 export const EXTRACTOR: Record<string, string> = {
-  rules: 'Rules', submitted_field: 'Form field', evon: 'Evon model', gemini: 'Gemini model',
+  rules: 'Rules', submitted_field: 'Form field', sarvam: 'Sarvam 105B',
 };
 
 export function extractorLabel(name: string): string {

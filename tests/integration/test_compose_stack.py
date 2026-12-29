@@ -67,8 +67,8 @@ def test_env_example_documents_every_setting_the_app_reads() -> None:
     names = set(re.findall(r'"([A-Z][A-Z0-9_]{2,})"', config)) - {"ENVIRONMENT"}
     documented = set(re.findall(r"^([A-Z][A-Z0-9_]+)=", example, re.M))
     internal = {"DATABASE_URL", "AUDIO_STORAGE_DIR", "MAX_REQUEST_BYTES", "MAX_AUDIO_UPLOAD_BYTES",
-                "API_RATE_PER_MINUTE", "PUBLIC_RATE_PER_MINUTE", "PRISMA_ENDPOINT", "TIMBRE_ENDPOINT",
-                "GNANI_API_KEY", "GEOCODER_COUNTRY_CODES", "WORKER_STALE_AFTER_SECONDS",
+                "API_RATE_PER_MINUTE", "PUBLIC_RATE_PER_MINUTE", "SARVAM_BASE_URL",
+                "GEOCODER_COUNTRY_CODES", "WORKER_STALE_AFTER_SECONDS",
                 "PROVIDER_TIMEOUT_SECONDS"}
     missing = names - documented - internal
     assert not missing, f"settings read by config.py but absent from .env.example: {sorted(missing)}"
@@ -77,5 +77,5 @@ def test_env_example_documents_every_setting_the_app_reads() -> None:
 
 def test_env_example_contains_no_secrets() -> None:
     for line in (ROOT / ".env.example").read_text().splitlines():
-        if line.startswith(("POSTGRES_PASSWORD=", "RAAHAT_SECRET_KEY=", "GEMINI_API_KEY=", "GNANI_API_KEY_TTS_STT=", "EVON_API_KEY=")):
+        if line.startswith(("POSTGRES_PASSWORD=", "RAAHAT_SECRET_KEY=", "SARVAM_API_KEY=")):
             assert line.endswith("="), f"example value present: {line.split('=')[0]}"

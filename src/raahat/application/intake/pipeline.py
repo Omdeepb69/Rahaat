@@ -516,17 +516,23 @@ class ReportPipeline:
 
         needs_translation = report.original_language not in (None, "en") and not report.translated_text
         if needs_translation:
+            translator = self._providers.translator
+            engine = translator or client
             try:
-                translation = enrichment.translate_to_english(
-                    client, text=body, source_language=report.original_language
+                translation = (
+                    translator.to_english(body, source_language=report.original_language)
+                    if translator is not None
+                    else enrichment.translate_to_english(
+                        client, text=body, source_language=report.original_language
+                    )
                 )
             except ProviderNotConfigured as exc:
-                record_run(session, report_id=report.id, stage="translation", provider=client.name,
-                           model=client.model, status="not_configured", error=str(exc))
+                record_run(session, report_id=report.id, stage="translation", provider=engine.name,
+                           model=engine.model, status="not_configured", error=str(exc))
                 return False
             except ProviderError as exc:
-                record_run(session, report_id=report.id, stage="translation", provider=client.name,
-                           model=client.model, status="failed", error=str(exc))
+                record_run(session, report_id=report.id, stage="translation", provider=engine.name,
+                           model=engine.model, status="failed", error=str(exc))
                 self.provider_results.append(("text_model", False, str(exc), None))
             else:
                 report.translated_text = translation.text

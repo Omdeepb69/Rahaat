@@ -159,10 +159,8 @@ def check_config(_: argparse.Namespace) -> int:
     print(f"secret key             {'TEMPORARY (set RAAHAT_SECRET_KEY)' if settings.secret_key_is_ephemeral else 'set'}")
     print(f"cors origins           {', '.join(settings.cors_allowed_origins) or 'none'}")
     print(f"public intake          {'enabled' if settings.public_intake_enabled else 'disabled'}")
-    print(f"speech (Gnani) key     {state(settings.gnani_api_key)}")
+    print(f"sarvam api key         {state(settings.sarvam_api_key)}")
     print(f"text model provider    {settings.llm_provider}")
-    print(f"  evon api base        {state(settings.evon_api_base)}")
-    print(f"  gemini api key       {state(settings.gemini_api_key)}")
     print(f"geocoder               {settings.geocoder_provider}")
     print(f"routing                {settings.routing_provider} ({state(settings.osrm_base_url)})")
     print(f"alert feed             {state(settings.cap_alert_feed_url)}")
@@ -226,7 +224,7 @@ def warm_voice_prompts(args: argparse.Namespace) -> int:
 
     voice = build_providers(get_settings()).voice
     if voice is None or not voice.configured:
-        print("Speech is not configured (GNANI_API_KEY_TTS_STT)", file=sys.stderr)
+        print("Speech is not configured (SARVAM_API_KEY)", file=sys.stderr)
         return 1
     failures = 0
     keys = [*script.STEPS, "done", "retry"]

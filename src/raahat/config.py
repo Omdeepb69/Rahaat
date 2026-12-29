@@ -77,23 +77,21 @@ class Settings(BaseModel):
     max_failed_logins: int = Field(default=5, ge=1)
     lockout_seconds: int = Field(default=15 * 60, ge=30)
 
-    # Speech-to-text (Gnani Prisma, served from api.vachana.ai)
-    gnani_api_key: Optional[str] = None
-    prisma_endpoint: str = "https://api.vachana.ai/stt/v3"
-    # Text-to-speech (Gnani Timbre) for the guided voice call; same key.
-    timbre_endpoint: str = "https://api.vachana.ai/api/v1/tts/inference"
-    timbre_model: str = "timbre-v3.0"
-    timbre_voice: str = "Shivani"
+    # Sarvam AI: one key for speech, voice, translation and extraction.
+    sarvam_api_key: Optional[str] = None
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    saaras_model: str = "saaras:v4"
+    # Bulbul v3 speakers cover every call language, so the voice stays the
+    # same when the call switches language.
+    bulbul_model: str = "bulbul:v3"
+    bulbul_speaker: str = "priya"
+    sarvam_chat_model: str = "sarvam-105b"
     # Requests per minute from one address during a guided call (turns and prompt audio).
     voice_call_rate_per_minute: int = Field(default=90, ge=10)
 
-    # Extraction / translation model
-    llm_provider: Literal["none", "evon", "gemini"] = "none"
-    evon_api_base: Optional[str] = None
-    evon_api_key: Optional[str] = None
-    evon_model: str = "gnani/gnani-evon-v3.3-30B-A3B"
-    gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-3.1-flash-lite"
+    # Translation (Sarvam-Translate, Mayura) and extraction (Sarvam 105B).
+    # On by default once a key is set; "none" keeps report text on this host.
+    llm_provider: Literal["none", "sarvam"] = "none"
 
     # Geospatial services
     geocoder_provider: Literal["none", "nominatim"] = "none"
@@ -155,9 +153,10 @@ def load_settings() -> Settings:
             "CORS_ALLOWED_ORIGINS must list exact origins; '*' is not accepted"
         )
 
-    llm_provider = os.getenv("LLM_PROVIDER", "none").strip().lower() or "none"
-    if llm_provider not in {"none", "evon", "gemini"}:
-        raise ConfigurationError("LLM_PROVIDER must be none, evon or gemini")
+    sarvam_api_key = _optional("SARVAM_API_KEY")
+    llm_provider = os.getenv("LLM_PROVIDER", "").strip().lower() or ("sarvam" if sarvam_api_key else "none")
+    if llm_provider not in {"none", "sarvam"}:
+        raise ConfigurationError("LLM_PROVIDER must be none or sarvam")
 
     geocoder = os.getenv("GEOCODER_PROVIDER", "none").strip().lower() or "none"
     if geocoder not in {"none", "nominatim"}:
@@ -178,11 +177,8 @@ def load_settings() -> Settings:
             n.strip() for n in (os.getenv("TRUSTED_PROXIES") or "").split(",") if n.strip()
         ),
         "public_intake_enabled": _flag("PUBLIC_INTAKE_ENABLED"),
-        "gnani_api_key": _optional("GNANI_API_KEY_TTS_STT") or _optional("GNANI_API_KEY"),
+        "sarvam_api_key": sarvam_api_key,
         "llm_provider": llm_provider,
-        "evon_api_base": _optional("EVON_API_BASE"),
-        "evon_api_key": _optional("EVON_API_KEY"),
-        "gemini_api_key": _optional("GEMINI_API_KEY"),
         "geocoder_provider": geocoder,
         "routing_provider": routing,
         "osrm_base_url": _optional("OSRM_BASE_URL"),
@@ -200,13 +196,12 @@ def load_settings() -> Settings:
         "PUBLIC_RATE_PER_MINUTE": ("public_rate_per_minute", int),
         "MAX_FAILED_LOGINS": ("max_failed_logins", int),
         "LOCKOUT_SECONDS": ("lockout_seconds", int),
-        "PRISMA_ENDPOINT": ("prisma_endpoint", str),
-        "TIMBRE_ENDPOINT": ("timbre_endpoint", str),
-        "TIMBRE_MODEL": ("timbre_model", str),
-        "TIMBRE_VOICE": ("timbre_voice", str),
+        "SARVAM_BASE_URL": ("sarvam_base_url", str),
+        "SAARAS_MODEL": ("saaras_model", str),
+        "BULBUL_MODEL": ("bulbul_model", str),
+        "BULBUL_SPEAKER": ("bulbul_speaker", str),
+        "SARVAM_CHAT_MODEL": ("sarvam_chat_model", str),
         "VOICE_CALL_RATE_PER_MINUTE": ("voice_call_rate_per_minute", int),
-        "EVON_MODEL": ("evon_model", str),
-        "GEMINI_MODEL": ("gemini_model", str),
         "NOMINATIM_BASE_URL": ("nominatim_base_url", str),
         "GEOCODER_COUNTRY_CODES": ("geocoder_country_codes", str),
         "HTTP_USER_AGENT": ("http_user_agent", str),

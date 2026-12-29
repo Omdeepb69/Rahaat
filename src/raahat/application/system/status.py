@@ -251,14 +251,14 @@ def _probe_text_model(providers: Providers) -> float:
 
 INTEGRATIONS: tuple[IntegrationSpec, ...] = (
     IntegrationSpec(
-        "speech", "Speech recognition (Gnani Prisma)", "Transcribes audio reports",
-        lambda s, p: p.speech.configured, "GNANI_API_KEY_TTS_STT",
+        "speech", "Speech recognition (Sarvam Saaras)", "Transcribes audio reports",
+        lambda s, p: p.speech.configured, "SARVAM_API_KEY",
     ),
     IntegrationSpec(
-        "text_model", "Extraction and translation model",
+        "text_model", "Extraction and translation (Sarvam 105B, Sarvam-Translate)",
         "Translates reports to English and extracts structured facts",
         lambda s, p: p.text_model is not None and p.text_model.configured,
-        "LLM_PROVIDER with EVON_API_BASE or GEMINI_API_KEY",
+        "LLM_PROVIDER=sarvam and SARVAM_API_KEY",
         probe=_probe_text_model,
     ),
     IntegrationSpec(
