@@ -1,0 +1,21 @@
+{
+  "name": "comp",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/noto-serif-bengali": "^6.0.0",
+    "@fontsource-variable/noto-serif-devanagari": "^6.0.0",
+    "@fontsource-variable/noto-serif-malayalam": "^6.0.0",
+    "@fontsource-variable/noto-serif-tamil": "^6.0.0",
+    "@fontsource/instrument-serif": "^6.0.0"
+  }
+}

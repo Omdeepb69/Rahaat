@@ -1,0 +1,8 @@
+import puppeteer from '../rec/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js'; import {spawn} from 'child_process'; import fs from 'fs';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:true,userDataDir:process.env.PROF||'../chrC',args:['--allow-file-access-from-files','--force-color-profile=srgb','--hide-scrollbars']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.message)); await p.setViewport({width:1920,height:1080}); await p.goto('file://'+process.cwd()+'/index.html'); await p.evaluate(()=>document.fonts.ready);
+for(const s of ['400 40px "Instrument Serif"','500 40px "Instrument Sans Variable"'])await p.evaluate(s=>document.fonts.load(s),s); await p.evaluate(()=>Promise.all([...document.fonts].map(f=>f.load().catch(()=>0))));
+if(process.argv[2]==='still'){for(const t of process.argv[3].split(',')){await p.evaluate(t=>seek(t),+t);await p.screenshot({path:`st-${t}.jpg`,type:'jpeg',quality:85})}await b.close();process.exit()}
+const [a,z,o]=[+process.argv[2],+process.argv[3],process.argv[4]];const ff=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-preset','fast','-crf','17','-pix_fmt','yuv420p','-color_range','tv','-vf','scale=in_range=pc:out_range=tv,format=yuv420p',o],{stdio:['pipe','inherit','inherit']});
+const c=await p.createCDPSession();for(let i=a;i<z;i++){await p.evaluate(t=>seek(t),i/30);const r=await c.send('Page.captureScreenshot',{format:'jpeg',quality:95});if(!ff.stdin.write(Buffer.from(r.data,'base64')))await new Promise(r=>ff.stdin.once('drain',r));if(i%300==0)console.log(i,new Date().toISOString().slice(14,19))}
+ff.stdin.end();await new Promise(r=>ff.on('close',r));await b.close();

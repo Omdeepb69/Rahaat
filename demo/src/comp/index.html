@@ -1,0 +1,73 @@
+<!doctype html><meta charset="utf-8"><title>RAAHAT demo</title>
+<style>
+@import url(node_modules/@fontsource/instrument-serif/400.css);
+@import url(node_modules/@fontsource-variable/instrument-sans/index.css);
+@import url(node_modules/@fontsource-variable/noto-serif-malayalam/index.css);
+@import url(node_modules/@fontsource-variable/noto-serif-devanagari/index.css);
+@import url(node_modules/@fontsource-variable/noto-serif-tamil/index.css);
+@import url(node_modules/@fontsource-variable/noto-serif-bengali/index.css);
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#fbfbfd;color:#1b1c24;font-family:'Instrument Sans Variable','Noto Serif Malayalam Variable',sans-serif;position:relative}
+.serif{font-family:'Instrument Serif','Noto Serif Malayalam Variable','Noto Serif Devanagari Variable','Noto Serif Tamil Variable','Noto Serif Bengali Variable',serif;font-weight:400;letter-spacing:-.015em}
+#bg,.scene{position:absolute;inset:0}
+.blob{position:absolute;border-radius:50%}
+#b1{width:3000px;height:1500px;left:-540px;background:radial-gradient(closest-side,rgba(181,196,252,.95) 0 45%,rgba(200,212,254,.6) 65%,rgba(251,251,253,0) 100%)}
+#b2{width:2200px;height:1050px;left:-140px;background:radial-gradient(closest-side,#fb760c 0 42%,rgba(252,134,40,.82) 58%,rgba(250,170,120,.35) 80%,rgba(251,251,253,0) 100%)}
+.scene{opacity:0}
+.cap{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:linear-gradient(#2d3050,#1b1c2e);color:#fff;font-size:32px;font-weight:500;padding:17px 38px;border-radius:60px;white-space:nowrap;box-shadow:0 14px 40px rgba(30,32,60,.25);z-index:20}
+.tag{position:absolute;font-size:24px;color:#1b1f6b;border-top:1.5px solid rgba(38,48,143,.35);border-bottom:1.5px solid rgba(38,48,143,.35);padding:8px 22px;font-weight:500}
+.frame{position:absolute;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 40px 110px rgba(38,40,90,.30),0 0 0 1.5px rgba(30,32,60,.10)}
+.frame img{position:absolute;display:block;transform-origin:0 0}
+.bar{position:absolute;left:0;right:0;top:0;height:44px;background:#f3f4f9;border-bottom:1px solid #e1e3ee;display:flex;align-items:center;gap:9px;padding:0 20px;font-size:18px;color:#5d6078;z-index:3}
+.bar i{width:13px;height:13px;border-radius:50%;background:#d5d8e6}
+.bar span{margin-left:14px}
+.view{position:absolute;left:0;right:0;top:44px;bottom:0;overflow:hidden}
+.panelh{position:absolute;font-size:22px;font-weight:600;color:#26308f}
+.card{position:absolute;width:410px;height:520px;top:330px;background:rgba(255,255,255,.94);border-radius:30px;box-shadow:0 26px 70px rgba(38,40,90,.18),0 0 0 1.5px rgba(38,48,143,.08);padding:36px 34px}
+.card h3{font-size:54px;line-height:1.02}
+.card small{display:block;font-size:22px;color:#c2540a;font-weight:600;margin-bottom:12px}
+.card p{font-size:26px;line-height:1.35;color:#3c3f52;margin-top:14px}
+.art{position:absolute;left:34px;right:34px;bottom:34px;height:170px}
+</style>
+<div id="bg"><div class="blob" id="b1"></div><div class="blob" id="b2"></div></div>
+
+<div class="scene" id="s1">
+  <div class="serif" id="s1a" style="position:absolute;width:100%;text-align:center;top:392px;font-size:150px;line-height:1.05">When the water rises,<br>who understands the call?</div>
+  <div id="words"></div>
+  <div class="serif" id="s1c" style="position:absolute;width:100%;text-align:center;top:440px;font-size:170px">Every minute counts.</div>
+</div>
+
+<div class="scene" id="s2">
+  <div class="frame" id="lf" style="left:260px;top:66px;width:1400px;height:830px"><div class="bar"><i></i><i></i><i></i><span>RAAHAT public site</span></div><div class="view"><img id="land"></div></div>
+</div>
+
+<div class="scene" id="s3">
+  <div class="serif" style="position:absolute;width:100%;text-align:center;top:46px;font-size:84px">One short question at a time</div>
+  <div class="frame" id="p1" style="left:90px;top:240px;width:540px"><img id="ph1"></div>
+  <div class="frame" id="p2" style="left:690px;top:240px;width:560px;height:650px"><img id="ph2"></div>
+  <div class="frame" id="p3" style="left:1310px;top:240px;width:520px"><img id="ph3"></div>
+  <div class="panelh" style="left:92px;top:194px">The caller's screen</div><div class="panelh" style="left:692px;top:194px">The conversation, in Malayalam</div><div class="panelh" style="left:1312px;top:194px">What RAAHAT picked out</div>
+</div>
+
+<div class="scene" id="s4">
+  <div class="tag" id="s4t" style="left:50%;top:72px;transform:translateX(-50%)">How it works</div>
+  <div class="serif" id="s4h" style="position:absolute;width:100%;text-align:center;top:140px;font-size:112px">The Sarvam stack, end to end</div>
+  <svg id="wire" style="position:absolute;left:0;top:0" width="1920" height="1080"><path id="wp" d="M80 590 H1840" stroke="#fb760c" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+  <div class="card" style="left:85px"><small>Speech to text</small><h3 class="serif">Saaras v4</h3><p>Hears the caller and spots the language</p><svg class="art" id="wave" viewBox="0 0 342 170"></svg></div>
+  <div class="card" style="left:532px"><small>Text to speech</small><h3 class="serif">Bulbul v3</h3><p>Asks the next question out loud</p><svg class="art" id="rings" viewBox="0 0 342 170"></svg></div>
+  <div class="card" style="left:979px"><small>Translation</small><h3 class="serif">Sarvam Translate</h3><p>With Mayura, into English for the control room</p><div class="art" id="tr"></div></div>
+  <div class="card" style="left:1426px"><small>Understanding</small><h3 class="serif">Sarvam 105B</h3><p>Pulls out facts, only with a supporting quote</p><div class="art" id="qt"></div></div>
+</div>
+
+<div class="scene" id="s5">
+  <div class="frame" id="df" style="left:210px;top:46px;width:1500px;height:887px"><div class="bar"><i></i><i></i><i></i><span>Ernakulam district control room · test data</span></div><div class="view"><img id="desk"></div></div>
+</div>
+
+<div class="scene" id="s6">
+  <div class="serif" style="position:absolute;width:100%;text-align:center;top:300px;font-size:250px;line-height:1" id="c1">RAAHAT</div>
+  <div class="serif" style="position:absolute;width:100%;text-align:center;top:570px;font-size:88px" id="c2">Help, in every language.</div>
+  <div style="position:absolute;width:100%;text-align:center;top:745px" id="c3"><span style="display:inline-block;background:linear-gradient(#2d3050,#1b1c2e);color:#fff;font-size:36px;font-weight:500;padding:20px 46px;border-radius:60px">Built with Sarvam</span></div>
+  <div style="position:absolute;width:100%;text-align:center;top:885px;font-size:28px;color:#4a4d63" id="c4">github.com/Omdeepb69/Rahaat</div>
+</div>
+<div class="cap" id="cap"></div>
+<script src="footage.js"></script><script src="main.js"></script>

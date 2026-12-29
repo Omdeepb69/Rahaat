@@ -5,6 +5,13 @@ for help.** RAAHAT lets people report an emergency by speaking, in their own
 language, and puts it on the right district control room's screen as a
 structured incident.
 
+[![Watch the 57-second demo](demo/raahat-sarvam-demo-poster.png)](demo/raahat-sarvam-demo.mp4)
+
+**[Watch the demo video](demo/raahat-sarvam-demo.mp4)** (57 s, with narration).
+It shows the real app with test data. It was recorded without a Sarvam key, so
+the answers are typed, the facts come from the built-in rules, and the Sarvam
+scene is a diagram.
+
 Built on Sarvam AI for the Sarvam Year-End Hackathon (Open Initiative track).
 **Web app:** https://omdeepb69.github.io/Rahaat/ (the API runs on a laptop
 through a tunnel, so reporting works only while that laptop is online).
