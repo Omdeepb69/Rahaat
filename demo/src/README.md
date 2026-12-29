@@ -13,7 +13,9 @@ Builds `demo/raahat-sarvam-demo.mp4`. Footage, voices and fonts are not stored h
 4. `narr/say.py` makes the narration with Kokoro (local, open weights) from
    `kk/model.onnx` and `kk/voices.bin`; `music.py` makes the backing track.
 5. `comp/`: `npm install`, `python data.py`, then
-   `node render.mjs 0 1716 ../video.mp4`. Mux with the narration mix.
+   `node render.mjs 0 1716 ../video.mp4`.
+6. `remix.sh video.mp4 music.wav narr out.mp4` places the narration, ducks the
+   music under it and sets the loudness.
 
 The recording has no Sarvam key: answers are typed and facts come from the
 built-in rules. The "Sarvam stack" scene is a diagram.
