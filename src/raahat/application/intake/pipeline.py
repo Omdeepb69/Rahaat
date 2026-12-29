@@ -544,6 +544,8 @@ class ReportPipeline:
                 )
                 changed = True
 
+        self._second_opinion(session, report, body)
+
         try:
             extraction = enrichment.extract_with_model(
                 client, text=body, translated_text=report.translated_text
@@ -630,6 +632,26 @@ class ReportPipeline:
                 },
             )
         return True
+
+    def _second_opinion(self, session: Session, report: ReportModel, body: str) -> None:
+        """Record Prism's yes/no probabilities for operators to read.
+
+        Advisory only: nothing here feeds facts, triage or priority, and a
+        failure does not stop the rest of the enrichment.
+        """
+        prism = self._providers.second_opinion
+        if prism is None or not prism.configured:
+            return
+        text_in = f"{body}\n\nEnglish translation:\n{report.translated_text}" if report.translated_text else body
+        try:
+            opinion = prism.assess(text_in)
+        except ProviderError as exc:
+            record_run(session, report_id=report.id, stage="second_opinion", provider=prism.name,
+                       model=prism.model, status="failed", error=str(exc))
+            return
+        record_run(session, report_id=report.id, stage="second_opinion", provider=opinion.provider,
+                   model=opinion.model, status="succeeded", duration_ms=opinion.duration_ms,
+                   details={"probabilities": opinion.probabilities})
 
 
 def disaster_accepts_reports(session: Session, disaster_id: uuid.UUID) -> DisasterModel:

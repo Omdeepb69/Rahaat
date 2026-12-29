@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from raahat.config import get_settings
 from raahat.infrastructure.providers.llm import SarvamChatClient
+from raahat.infrastructure.providers.sarvam_prism import PrismClient
 from raahat.infrastructure.providers.sarvam_speech import SaarasClient
 from raahat.infrastructure.providers.sarvam_translate import SarvamTranslateClient
 from raahat.workers.main import Worker
@@ -81,12 +82,20 @@ def test_voice_note_goes_through_saaras_translate_and_105b(app, admin, operation
 
     said, english = "വീട്ടിൽ വെള്ളം കയറി, ഞങ്ങൾ 5 പേരുണ്ട്", "Water has entered the house, there are 5 of us"
 
+    def prism_reply(questions: dict) -> httpx.Response:
+        return httpx.Response(200, json={"answers": {q: {"type": "noul", "noul": 0.93} for q in questions}})
+
     def sarvam(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/speech-to-text":
             return httpx.Response(200, json={"transcript": said, "language_code": "ml-IN"})
         if request.url.path == "/translate":
             assert json.loads(request.content)["source_language_code"] == "ml-IN"
             return httpx.Response(200, json={"translated_text": english, "source_language_code": "ml-IN"})
+        if request.url.path == "/v2/systemone":
+            asked = json.loads(request.content)
+            assert asked["model"] == "sarvam-prism" and english in asked["state"]
+            assert {q["type"] for q in asked["questions"].values()} == {"noul"}
+            return prism_reply(asked["questions"])
         reply = {"category": "flood", "people_count": 5, "trapped": True,
                  "quotes": {"people_count": "there are 5 of us", "trapped": "we are stuck"}}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(reply)}}]})
@@ -108,6 +117,7 @@ def test_voice_note_goes_through_saaras_translate_and_105b(app, admin, operation
     worker._pipeline._providers = dataclasses.replace(
         worker._pipeline._providers, speech=SaarasClient(**client),
         translator=SarvamTranslateClient(**client), text_model=SarvamChatClient(**client),
+        second_opinion=PrismClient(**client),
     )
     worker.run_once()
     detail = app.get(f"/api/v1/reports/{report.id}", headers=admin).json()
@@ -115,5 +125,30 @@ def test_voice_note_goes_through_saaras_translate_and_105b(app, admin, operation
     assert detail["original_text"] == said and detail["translated_text"] == english
     runs = {(r["stage"], r["provider"], r["status"]) for r in detail["processing_runs"]}
     assert {("transcription", "sarvam_saaras", "succeeded"), ("translation", "sarvam_translate", "succeeded"),
-            ("extraction", "sarvam", "succeeded")} <= runs
+            ("extraction", "sarvam", "succeeded"), ("second_opinion", "sarvam_prism", "succeeded")} <= runs
+    opinion = next(r for r in detail["processing_runs"] if r["stage"] == "second_opinion")
+    assert opinion["details"]["probabilities"]["life_at_risk"] == 0.93
     get_settings.cache_clear()
+
+
+def test_second_opinion_failure_does_not_stop_the_report(app, admin, operation, db):
+    app.post("/api/v1/reports/channels/sms", headers=admin, json={
+        "disaster_id": operation, "sender": "+919833333333", "message": "Water rising, 3 people here",
+        "message_id": "sms-prism"})
+
+    def sarvam(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v2/systemone":
+            return httpx.Response(503, json={"error": {"message": "busy", "code": "model_overloaded"}})
+        reply = {"people_count": 3, "quotes": {"people_count": "3 people here"}}
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(reply)}}]})
+
+    worker = _worker(db)
+    client = {"api_key": "key", "base_url": "https://sarvam.test", "transport": httpx.MockTransport(sarvam)}
+    worker._pipeline._providers = dataclasses.replace(
+        worker._pipeline._providers, text_model=SarvamChatClient(**client), second_opinion=PrismClient(**client))
+    assert worker.run_once() == 1
+    with db() as session:
+        runs = dict(session.execute(text(
+            "SELECT stage, status FROM processing_runs WHERE provider LIKE 'sarvam%'")).all())
+        state = session.execute(text("SELECT processing_status FROM reports")).scalar_one()
+    assert runs == {"second_opinion": "failed", "extraction": "succeeded"} and state == "processed"

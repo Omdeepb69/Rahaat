@@ -9,6 +9,7 @@ from raahat.config import Settings, get_settings
 from raahat.infrastructure.providers.cap import CapFeedClient
 from raahat.infrastructure.providers.geo import NominatimClient, OsrmClient
 from raahat.infrastructure.providers.llm import JsonModelClient, SarvamChatClient
+from raahat.infrastructure.providers.sarvam_prism import PrismClient
 from raahat.infrastructure.providers.sarvam_speech import SaarasClient
 from raahat.infrastructure.providers.sarvam_translate import SarvamTranslateClient
 from raahat.infrastructure.providers.sarvam_voice import BulbulClient
@@ -23,6 +24,7 @@ class Providers:
     alerts: CapFeedClient
     voice: Optional[BulbulClient] = None
     translator: Optional[SarvamTranslateClient] = None
+    second_opinion: Optional[PrismClient] = None
 
 
 def build_providers(settings: Settings) -> Providers:
@@ -36,6 +38,7 @@ def build_providers(settings: Settings) -> Providers:
         speech=SaarasClient(**sarvam, model=settings.saaras_model),
         text_model=SarvamChatClient(**sarvam, model=settings.sarvam_chat_model) if enrich else None,
         translator=SarvamTranslateClient(**sarvam) if enrich else None,
+        second_opinion=PrismClient(**sarvam) if enrich else None,
         geocoder=NominatimClient(
             enabled=settings.geocoder_provider == "nominatim",
             base_url=settings.nominatim_base_url,

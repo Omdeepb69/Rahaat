@@ -1,5 +1,17 @@
 # RAAHAT
 
+**In a flood, nobody should have to find the right language before they can ask
+for help.** RAAHAT lets people report an emergency by speaking, in their own
+language, and puts it on the right district control room's screen as a
+structured incident.
+
+Built on Sarvam AI for the Sarvam Year-End Hackathon (Open Initiative track).
+**Web app:** https://omdeepb69.github.io/Rahaat/ (the API runs on a laptop
+through a tunnel, so reporting works only while that laptop is online).
+**Run it yourself:** [Quick start](#quick-start).
+
+---
+
 Emergency reporting, incident intelligence and rescue-resource coordination for
 India's disaster control rooms (floods, landslides, cyclones).
 
@@ -63,6 +75,7 @@ emergency services or field teams, and it does not replace 112.
 | **Saaras v4** | Transcribes every spoken answer and voice note, and detects the language | `providers/sarvam_speech.py` |
 | **Bulbul v3** | Speaks the questions in 10 Indian languages, with one voice throughout | `providers/sarvam_voice.py` |
 | **Sarvam-Translate / Mayura** | Translates reports to English for the control room; Mayura when the language is undetermined | `providers/sarvam_translate.py` |
+| **Sarvam Prism** | Gives operators a second opinion on each report: how likely it is that a life is at risk, people cannot leave, or medical care is needed. Advisory only; it never changes priority | `providers/sarvam_prism.py` |
 | **Sarvam 105B** | Extracts people, dangers, needs and places as JSON, kept only with a supporting quote | `providers/llm.py` |
 
 The adapters are in `src/raahat/infrastructure/providers/`.
@@ -345,11 +358,11 @@ The most important:
 | `POSTGRES_PASSWORD`, `RAAHAT_SECRET_KEY` | Required. The API refuses to start in production without a strong secret. |
 | `CORS_ALLOWED_ORIGINS` | Exact web origins; `*` is rejected. |
 | `PUBLIC_INTAKE_ENABLED` | Opens `/api/v1/public` (voice calls, ticket status). Off by default. |
-| `SARVAM_API_KEY` | One Sarvam key for Saaras, Bulbul, Sarvam-Translate, Mayura and Sarvam 105B. Without it audio is stored and flagged as untranscribed; nothing is invented. |
+| `SARVAM_API_KEY` | One Sarvam key for Saaras, Bulbul, Sarvam-Translate, Mayura, Sarvam 105B and Prism. Without it audio is stored and flagged as untranscribed; nothing is invented. |
 | `SAARAS_MODEL` | Speech-to-text model (default `saaras:v4`). |
 | `BULBUL_MODEL`, `BULBUL_SPEAKER` | Voice for the call (default `bulbul:v3`, `priya`). |
 | `VOICE_CALL_RATE_PER_MINUTE` | Requests per minute per address during a call (default 90). |
-| `LLM_PROVIDER`, `SARVAM_CHAT_MODEL` | `sarvam` or `none` for translation and model extraction (default `sarvam` when a key is set, model `sarvam-105b`). |
+| `LLM_PROVIDER`, `SARVAM_CHAT_MODEL` | `sarvam` or `none` for translation, model extraction and the Prism second opinion (default `sarvam` when a key is set, model `sarvam-105b`). |
 | `GEOCODER_PROVIDER`, `ROUTING_PROVIDER`, `OSRM_BASE_URL` | Optional Nominatim geocoding and OSRM road routing. |
 | `CAP_ALERT_FEED_URL` | Official alert feed, e.g. NDMA SACHET RSS for a state. |
 | `TRUST_FORWARDED_HEADERS`, `TRUSTED_PROXIES` | Honour `X-Forwarded-For` only from the local tunnel agent (loopback or the listed networks, e.g. the Docker bridge `172.16.0.0/12`). |

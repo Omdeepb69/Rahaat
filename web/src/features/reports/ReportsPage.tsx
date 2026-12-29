@@ -9,6 +9,7 @@ import { useOperation } from '../../lib/operation';
 import { useReport, useReports } from '../../lib/queries';
 import { ReportCard } from '../incident/Reports';
 import { RequireOperation } from '../NoOperation';
+import { SecondOpinion } from './SecondOpinion';
 
 const LIMIT = 50;
 const PROCESSING: Record<string, { label: string; tone: string }> = {
@@ -28,6 +29,7 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
       {report.data && (
         <>
           <ReportCard report={report.data} showIncident />
+          <SecondOpinion runs={report.data.processing_runs} />
           <div className="stack-sm">
             <h3 className="section-title">Processing history</h3>
             <div className="table-wrap">

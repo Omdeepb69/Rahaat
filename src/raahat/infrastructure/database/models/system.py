@@ -40,7 +40,7 @@ class ProcessingRunModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     report_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("reports.id", ondelete="CASCADE"), nullable=False
     )
-    # transcription | language_id | translation | extraction | location
+    # transcription | language_id | translation | extraction | second_opinion | location
     stage: Mapped[str] = mapped_column(String(32), nullable=False)
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
     model: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
