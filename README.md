@@ -37,6 +37,37 @@ emergency services or field teams, and it does not replace 112.
 
 ---
 
+## See it
+
+**1. Anyone can report, in the language they speak.** No app and no sign-up.
+
+![RAAHAT landing page: Report an emergency in the language you speak](docs/images/landing.jpg)
+
+**2. The assistant asks one short question at a time** and switches to the
+caller's language. Place, people and danger are filled in as they answer.
+
+![A guided report in Malayalam, with the facts picked out beside it](docs/images/guided-call.jpg)
+
+**3. Sarvam AI does the listening, speaking, translating and understanding.**
+
+![Diagram: Saaras v4, Bulbul v3, Sarvam Translate with Mayura, and Sarvam 105B](docs/images/sarvam-stack.jpg)
+
+**4. The report appears live in the right district's control room,** in the
+caller's own words.
+
+![Ernakulam control room board with the new incident and the Malayalam report](docs/images/incident-report.jpg)
+
+**5. RAAHAT recommends a team and shows why. A person decides.**
+
+| Recommendation, with every factor | Approval by an operator |
+|---|---|
+| ![Rescue boat ranked first, with its scores](docs/images/dispatch.jpg) | ![Dialog asking the operator to approve the dispatch](docs/images/approve.jpg) |
+
+Screenshots show the real app with test data and typed answers; picture 3 is a
+diagram.
+
+---
+
 ## Contents
 
 1. [What it does](#what-it-does)
